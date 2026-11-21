@@ -239,7 +239,7 @@ dialog::backdrop { background: var(--paper); }
    Vault — read-only dashboard. All numbers come from Firestore;
    this repo is public, so no personal data lives in the code.
    =============================================================== */
-const APP_VERSION = 2;   // keep equal to the N in sw.js CACHE
+const APP_VERSION = 3;   // keep equal to the N in sw.js CACHE
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -262,7 +262,7 @@ const counts = d => d.status === 'closed' || d.status === 'provisional';
 const eaten = d => d.intake || (d.meals || []).reduce((a, m) => ({
   kcal: a.kcal + (m.kcal || 0), protein: a.protein + (m.protein || 0), fat: a.fat + (m.fat || 0), carbs: a.carbs + (m.carbs || 0)
 }), { kcal: 0, protein: 0, fat: 0, carbs: 0 });
-const hasBurn = d => d.burn && typeof d.burn.conservative === 'number';
+const hasBurn = d => d.burn && typeof d.burn.conservative === 'number' && d.burn.conservative > 0;
 /* Positive = calories taken out of the vault (a deficit). Negative = put back (a surplus). */
 const withdrawal = d => hasBurn(d) ? d.burn.conservative - eaten(d).kcal : 0;
 
