@@ -119,6 +119,47 @@ button.line:active { background: var(--sheet); }
 .weigh .r { text-align: right; }
 .weigh .r .num { font-size: 24px; }
 
+/* today: what's left */
+.left2 { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); }
+.left2 > div { padding: 12px 0 11px; min-width: 0; }
+.left2 > div + div { border-left: 1px solid var(--rule); padding-left: 14px; }
+.left2 > div:first-child { padding-right: 14px; }
+.left2 .num.big { font-size: 46px; line-height: .95; display: block; }
+.left2 .l { font-size: 13.5px; }
+.left2 .bar { margin-top: 8px; }
+.note-row { padding: 9px 0 8px; border-bottom: 1px solid var(--rule); font-size: 14px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.note-row .num { font-size: 20px; }
+.next { background: var(--sheet); border: 1px solid var(--rule); border-left: 3px solid var(--brass); padding: 10px 12px; margin-top: 10px; }
+.next .k { font-size: 12.5px; color: var(--soft); }
+.next .d { font-size: 14px; color: var(--soft); margin-top: 2px; }
+
+/* this week: pace against the weekly goal */
+.wk-bar { position: relative; height: 10px; background: var(--rule); margin-top: 14px; }
+.wk-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--brass); }
+.wk-bar b { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--ink); }
+.wk-key { display: flex; justify-content: space-between; margin-top: 7px; font-size: 12.5px; color: var(--soft); }
+.wk-line { margin-top: 10px; }
+.wk-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.wk-day { text-align: center; min-width: 0; }
+.wk-day .col { height: 54px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--rule); }
+.wk-day .col i { display: block; width: 68%; background: var(--brass); }
+.wk-day.neg .col i { background: var(--red); }
+.wk-day.est .col i { background: none; border: 1.5px dashed var(--brass); border-bottom: 0; }
+.wk-day .num { font-size: 15px; display: block; margin-top: 4px; min-height: 18px; }
+.wk-day .l { font-size: 12px; color: var(--soft); }
+.wk-day.now .l { color: var(--ink); font-weight: 600; }
+
+/* scale against the vault */
+.chart .ln.vault { stroke: var(--brass); }
+.chart .raw { fill: var(--soft); }
+.chart .raw.away { fill: var(--paper); stroke: var(--soft); stroke-width: 1.5; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; color: var(--soft); }
+.key span::before { content: ""; display: inline-block; vertical-align: middle; margin-right: 5px; }
+.key .k-scale::before { width: 14px; height: 2px; background: var(--ink); }
+.key .k-vault::before { width: 14px; height: 2px; background: var(--brass); }
+.key .k-raw::before { width: 7px; height: 7px; border-radius: 50%; background: var(--soft); }
+.key .k-away::before { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--soft); }
+
 .empty { padding: 18px 0; color: var(--soft); }
 .chart { display: block; width: 100%; height: auto; margin-top: 10px; }
 .chart .axis { stroke: var(--rule); stroke-width: 1; }
@@ -197,6 +238,9 @@ dialog::backdrop { background: var(--paper); }
       <div><span class="num" id="emptyBy">–</span><span class="l" id="emptyByL">vault empty by</span></div>
     </div>
 
+    <div id="todayBox"></div>
+    <div id="weekBox"></div>
+
     <section>
       <div class="sec-head"><h2>Latest weigh-in</h2><span class="soft small" id="weighDate"></span></div>
       <div id="weighBox"></div>
@@ -239,7 +283,7 @@ dialog::backdrop { background: var(--paper); }
    Vault — read-only dashboard. All numbers come from Firestore;
    this repo is public, so no personal data lives in the code.
    =============================================================== */
-const APP_VERSION = 3;   // keep equal to the N in sw.js CACHE
+const APP_VERSION = 4;   // keep equal to the N in sw.js CACHE
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -292,10 +336,10 @@ function vaultMath() {
 }
 
 /* ---------- pieces shared by the Vault tab and the day sheet ---------- */
-function dayHTML(d) {
+function dayHTML(d, home) {
   const e = eaten(d), t = d.target || {};
   const w = withdrawal(d);
-  let h = `<section><div class="sec-head"><h2>${esc(dayName(d.date))}</h2><span class="chip">${esc(STATUS_NOTE[d.status] || d.status || '')}</span></div>`;
+  let h = `<section><div class="sec-head"><h2>${home ? 'Burned and eaten' : esc(dayName(d.date))}</h2><span class="chip">${esc(STATUS_NOTE[d.status] || d.status || '')}</span></div>`;
   h += `<div class="slip">`;
   if (hasBurn(d)) {
     h += `<div class="slip-row"><span>Burned${d.status === 'closed' ? '' : ' (estimate)'}</span><span class="num">${fmt(d.burn.conservative)}</span></div>`;
@@ -311,10 +355,10 @@ function dayHTML(d) {
     h += `<div class="small soft">No burn figure yet. It arrives after your watch data syncs.</div>`;
   }
   h += `</div>`;
-  if (d.dayType) h += `<div class="small soft" style="margin-top:8px">${esc(d.dayType)}${d.note ? '. ' + esc(d.note) : ''}</div>`;
+  if (d.dayType && !home) h += `<div class="small soft" style="margin-top:8px">${esc(d.dayType)}${d.note ? '. ' + esc(d.note) : ''}</div>`;
   h += `</section>`;
 
-  if (t.kcal) {
+  if (t.kcal && !home) {
     h += `<section><div class="sec-head"><h2>Eaten against target</h2></div>`;
     for (const [k, label, unit] of [['kcal', 'Calories', ''], ['protein', 'Protein', ' g'], ['fat', 'Fat', ' g'], ['carbs', 'Carbs', ' g']]) {
       if (!t[k]) continue;
@@ -341,6 +385,126 @@ function dayHTML(d) {
     h += `</section>`;
   }
   return h;
+}
+
+/* Today card: what is left to eat, and what comes next. `d.next` is written by Claude. */
+function todayHTML(d) {
+  const e = eaten(d), t = d.target || {}, w = withdrawal(d);
+  const isToday = d.date === isoDate(new Date());
+  let h = `<section><div class="sec-head"><h2>${isToday ? 'Today' : esc(dayName(d.date))}</h2><span class="chip">${esc(STATUS_NOTE[d.status] || d.status || '')}</span></div>`;
+  if (t.kcal) {
+    const kLeft = Math.round(t.kcal - e.kcal), pLeft = Math.round((t.protein || 0) - e.protein);
+    const kOver = kLeft < -t.kcal * 0.05;
+    h += `<div class="left2">`;
+    h += `<div><span class="num big ${kOver ? 'red' : ''}">${fmt(Math.abs(kLeft))}</span><span class="l">${kLeft >= 0 ? 'kcal left' : 'kcal over'}</span><div class="small soft">${fmt(e.kcal)} of ${fmt(t.kcal)}</div><div class="bar ${kOver ? 'over' : ''}"><i style="width:${Math.min(100, e.kcal / t.kcal * 100)}%"></i></div></div>`;
+    if (t.protein) h += `<div><span class="num big">${fmt(Math.abs(pLeft))}</span><span class="l">${pLeft > 0 ? 'g protein left' : pLeft === 0 ? 'g, protein on target' : 'g past the protein target'}</span><div class="small soft">${fmt(e.protein)} of ${fmt(t.protein)} g</div><div class="bar"><i style="width:${Math.min(100, e.protein / t.protein * 100)}%"></i></div></div>`;
+    h += `</div>`;
+    const rest = [['fat', 'Fat'], ['carbs', 'Carbs']].filter(([k]) => t[k]).map(([k, l]) => `${l} ${fmt(e[k])} of ${fmt(t[k])} g`);
+    if (rest.length) h += `<div class="note-row"><span class="soft">${rest.join(' · ')}</span></div>`;
+  }
+  if (hasBurn(d)) h += `<div class="note-row"><span>${d.status === 'open' ? (w < 0 ? 'On track to put back' : 'On track to take out') : (w < 0 ? 'Put back in the vault' : 'Out of the vault')}</span><span><span class="num ${w < 0 ? 'red' : 'brass'}">${fmt(Math.abs(w))}</span> <span class="small soft">kcal</span></span></div>`;
+  if (d.next && (d.next.name || d.next.detail)) h += `<div class="next"><div class="k">Next up</div><div>${esc(d.next.name || '')}</div>${d.next.detail ? `<div class="d">${esc(d.next.detail)}</div>` : ''}</div>`;
+  const bits = [d.dayType, d.note].filter(Boolean).map(esc);
+  if (bits.length) h += `<div class="small soft" style="margin-top:8px">${bits.join('. ')}</div>`;
+  return h + `</section>`;
+}
+
+/* Week card: this week's withdrawals against the weekly goal (state.week.goalKcal),
+   with a pace marker for where the week should stand by the end of the latest day. */
+function weekMath() {
+  const latest = Store.days[Store.days.length - 1]; if (!latest) return null;
+  const mon = mondayOf(latest.date), wk = Store.state.week || {}, goal = wk.goalKcal || 0;
+  const rows = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = parseDate(mon); dt.setDate(dt.getDate() + i);
+    const date = isoDate(dt), d = Store.days.find(x => x.date === date);
+    rows.push({ date, out: d && hasBurn(d) ? withdrawal(d) : null, est: !!d && d.status !== 'closed', now: date === latest.date });
+  }
+  const idx = rows.findIndex(r => r.now), total = rows.reduce((a, r) => a + (r.out || 0), 0);
+  const expected = goal * (idx + 1) / 7, daysLeft = 6 - idx;
+  return { mon, goal, rows, idx, total, expected, daysLeft, behind: expected - total, toGo: goal - total, latest, perMile: wk.walkKcalPerMile || 0 };
+}
+function weekHTML() {
+  const m = weekMath(); if (!m) return '';
+  let h = `<section><div class="sec-head"><h2>This week</h2><span class="chip">${fmt(m.total)}${m.goal ? ' of ' + fmt(m.goal) : ' kcal out'}</span></div>`;
+  if (m.goal) {
+    h += `<div class="wk-bar" role="img" aria-label="${fmt(m.total)} of ${fmt(m.goal)} kcal out this week"><i style="width:${Math.max(0, Math.min(100, m.total / m.goal * 100))}%"></i><b style="left:${(m.idx + 1) / 7 * 100}%"></b></div>`;
+    h += `<div class="wk-key"><span>Week of ${shortDate(m.mon)}</span><span>The mark is pace: ${fmt(m.expected)} by tonight</span></div>`;
+    let line;
+    const tail = m.daysLeft > 1 ? `, ${fmt(m.toGo / m.daysLeft)} a day over the ${m.daysLeft} days left` : m.daysLeft === 1 ? ', all of it tomorrow' : ', with today the last day';
+    if (m.toGo <= 0) line = `Weekly goal met, with ${fmt(-m.toGo)} to spare.`;
+    else if (m.behind <= 0) line = `Ahead of pace by ${fmt(-m.behind)}. ${fmt(m.toGo)} to go${tail}.`;
+    else line = `Behind pace by ${fmt(m.behind)}. ${fmt(m.toGo)} to go${tail}.`;
+    if (m.behind > 0 && m.toGo > 0 && m.perMile && m.latest.status === 'open') {
+      const miles = m.behind / m.perMile;
+      if (miles <= 10) line += ` About ${miles < 1 ? miles.toFixed(1) : Math.round(miles * 2) / 2} mile${miles > 0.75 && miles < 1.25 ? '' : 's'} of walking today closes the gap.`;
+    }
+    h += `<div class="wk-line">${line}</div>`;
+  }
+  const hi = Math.max(1000, ...m.rows.map(r => Math.abs(r.out || 0)));
+  h += `<div class="wk-days">`;
+  for (const r of m.rows) {
+    const has = r.out != null, px = has ? Math.max(2, Math.abs(r.out) / hi * 52) : 0;
+    h += `<div class="wk-day ${has && r.out < 0 ? 'neg' : ''} ${has && r.est ? 'est' : ''} ${r.now ? 'now' : ''}"><div class="col">${has ? `<i style="height:${px.toFixed(0)}px"></i>` : ''}</div><span class="num ${has && r.out < 0 ? 'red' : ''}">${has ? (r.out < 0 ? '+' : '') + fmt(Math.abs(r.out)) : ''}</span><span class="l">${dayName(r.date, { weekday: 'short' })}</span></div>`;
+  }
+  h += `</div>`;
+  if (m.rows.some(r => r.out != null && r.est)) h += `<div class="small soft" style="margin-top:6px">Dashed days are estimates until the final watch data arrives.</div>`;
+  return h + `</section>`;
+}
+
+/* Scale against the vault. For each real weigh-in, the vault's predicted weight is the
+   start weight minus everything taken out before that morning. Both lines are 7-day
+   averages over the same mornings, so they lag equally. Placeholder weigh-ins
+   (`placeholder: true`) are left out; `scale: "away"` readings are drawn hollow. */
+function scaleVsVault() {
+  const m = vaultMath(), v = Store.state.vault;
+  const wl = weighIns().filter(w => !w.placeholder);
+  if (wl.length < 2) return null;
+  const pts = wl.map(w => ({ date: w.date, lb: w.lb, away: w.scale === 'away',
+    pred: v.startWeight - m.ledger.filter(r => r.date < w.date).reduce((a, r) => a + r.out, 0) / m.kcalPerLb }));
+  pts.forEach((p, i) => {
+    const end = parseDate(p.date), start = new Date(end); start.setDate(start.getDate() - 6);
+    const win = pts.filter(x => { const d = parseDate(x.date); return d >= start && d <= end; });
+    p.avg = win.reduce((a, x) => a + x.lb, 0) / win.length;
+    p.predAvg = win.reduce((a, x) => a + x.pred, 0) / win.length;
+    p.n = win.length; p.awayN = win.filter(x => x.away).length;
+  });
+  const last = pts[pts.length - 1];
+  return { pts, last, gap: last.avg - last.predAvg, nDays: m.nDays };
+}
+function svVerdict(s) {
+  const g = s.gap, a = Math.abs(g).toFixed(1);
+  return Math.abs(g) < 1 ? 'In step' : g > 0 ? `Vault running high by ${a} lb` : `Scale ahead of the vault by ${a} lb`;
+}
+function svChart(s) {
+  const W = 340, H = 170, L = 38, R = 8, T = 10, B = 22, pts = s.pts;
+  const ys = pts.flatMap(p => [p.lb, p.avg, p.predAvg]);
+  let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 2) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  const x0 = parseDate(pts[0].date).getTime(), x1 = Math.max(parseDate(pts[pts.length - 1].date).getTime(), x0 + 864e5);
+  const X = p => (L + (parseDate(p.date).getTime() - x0) / (x1 - x0) * (W - L - R)).toFixed(1), Y = v => (T + (hi - v) / (hi - lo) * (H - T - B)).toFixed(1);
+  let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Scale 7-day average against the weight the vault predicts">`;
+  for (const v of [hi - pad, (hi + lo) / 2, lo + pad]) g += `<line class="axis" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 5}" y="${+Y(v) + 4}" text-anchor="end">${v.toFixed(0)}</text>`;
+  for (const p of pts) g += `<circle class="raw ${p.away ? 'away' : ''}" r="${p.away ? 2.6 : 2.8}" cx="${X(p)}" cy="${Y(p.lb)}"/>`;
+  g += `<polyline class="ln vault" points="${pts.map(p => `${X(p)},${Y(p.predAvg)}`).join(' ')}"/>`;
+  g += `<polyline class="ln" points="${pts.map(p => `${X(p)},${Y(p.avg)}`).join(' ')}"/>`;
+  g += `<text x="${L}" y="${H - 5}">${shortDate(pts[0].date)}</text><text x="${W - R}" y="${H - 5}" text-anchor="end">${shortDate(pts[pts.length - 1].date)}</text></svg>`;
+  return g;
+}
+function scaleVsVaultHTML() {
+  const s = scaleVsVault();
+  let h = `<section><div class="sec-head"><h2>Scale against the vault</h2>${s && s.nDays >= 7 ? `<span class="chip">${svVerdict(s)}</span>` : ''}</div>`;
+  if (!s || s.nDays < 7) return h + `<div class="empty">This check starts after 7 counted days and a second weigh-in. It compares the weight the vault predicts with what the scale shows, so the burn estimates stay honest.</div></section>`;
+  const l = s.last, g = s.gap;
+  h += `<div class="slip"><div class="slip-row"><span>Scale, 7-day average</span><span><span class="num">${l.avg.toFixed(1)}</span> lb</span></div><div class="slip-row"><span>The vault predicts</span><span><span class="num">${l.predAvg.toFixed(1)}</span> lb</span></div><div class="slip-row total ${g >= 1 ? 'back' : ''}"><span>Gap</span><span><span class="num">${Math.abs(g).toFixed(1)}</span> lb</span></div>`;
+  let note = Math.abs(g) < 1 ? 'The scale and the vault agree within a pound, so the burn estimates are holding up.'
+    : g > 0 ? 'The scale shows less loss than the calories say. If this holds for two weeks, Claude will propose a true-up and lower the burn estimates.'
+    : 'The scale shows more loss than the calories say. Some of that is usually water; if it holds, Claude will propose a true-up.';
+  if (l.awayN) note += ` ${l.awayN} of the last ${l.n} readings came from an away scale, so this is rough until the next home weigh-in.`;
+  h += `<div class="small soft">${note}</div></div>`;
+  h += svChart(s);
+  h += `<div class="key"><span class="k-scale">Scale, 7-day average</span><span class="k-vault">Vault's prediction</span><span class="k-raw">Home reading</span>${s.pts.some(p => p.away) ? '<span class="k-away">Away scale</span>' : ''}</div>`;
+  return h + `</section>`;
 }
 
 function weighIns() {
@@ -379,17 +543,20 @@ function renderVault() {
     $('emptyByL').textContent = m.nDays ? 'no finish date while the vault is filling' : 'finish date after day one';
   }
 
-  const wl = weighIns();
+  const wl = weighIns().filter(w => !w.placeholder);
   if (wl.length) {
     const last = wl[wl.length - 1], toGo = last.lb - v.goalWeight, lost = v.startWeight - last.lb;
-    $('weighDate').textContent = dayName(last.date, { weekday: 'short', month: 'short', day: 'numeric' });
-    $('weighBox').innerHTML = `<div class="weigh"><div><span class="num big">${last.lb.toFixed(1)}</span> lb<div class="small soft">${wl.length >= 3 ? `7-day average ${avg7(wl, wl.length - 1).toFixed(1)}` : 'Started at ' + v.startWeight.toFixed(1)}</div></div><div class="r"><span class="num">${toGo.toFixed(1)}</span> lb to ${v.goalWeight.toFixed(1)}<div class="small soft">${lost > 0.05 ? lost.toFixed(1) + ' lb down on the scale' : lost < -0.05 ? (-lost).toFixed(1) + ' lb up on the scale' : 'Day one on the scale'}</div></div></div>`;
+    $('weighDate').textContent = last.scale === 'away' ? shortDate(last.date) + ', away scale' : dayName(last.date, { weekday: 'short', month: 'short', day: 'numeric' });
+    const sv = scaleVsVault();
+    $('weighBox').innerHTML = `<div class="weigh"><div><span class="num big">${last.lb.toFixed(1)}</span> lb<div class="small soft">${wl.length >= 3 ? `7-day average ${avg7(wl, wl.length - 1).toFixed(1)}` : 'Started at ' + v.startWeight.toFixed(1)}</div></div><div class="r"><span class="num">${toGo.toFixed(1)}</span> lb to ${v.goalWeight.toFixed(1)}<div class="small soft">${lost > 0.05 ? lost.toFixed(1) + ' lb down on the scale' : lost < -0.05 ? (-lost).toFixed(1) + ' lb up on the scale' : 'Day one on the scale'}</div></div></div>${sv && sv.nDays >= 7 ? `<div class="note-row"><span class="soft">The vault predicts ${sv.last.predAvg.toFixed(1)}</span><span style="white-space:nowrap">${svVerdict(sv)}</span></div>` : ''}`;
   } else {
     $('weighBox').innerHTML = `<div class="empty">No weigh-in yet. Tell Claude your morning weight.</div>`;
   }
 
   const latest = Store.days[Store.days.length - 1];
-  $('dayBox').innerHTML = latest ? dayHTML(latest) : `<section><div class="empty">No days logged yet. Tell Claude what you ate and the day appears here.</div></section>`;
+  $('todayBox').innerHTML = latest ? todayHTML(latest) : '';
+  $('weekBox').innerHTML = latest ? weekHTML() : '';
+  $('dayBox').innerHTML = latest ? dayHTML(latest, true) : `<section><div class="empty">No days logged yet. Tell Claude what you ate and the day appears here.</div></section>`;
 
   const t = Store.state.targets || {};
   $('phase').textContent = t.phase || '';
@@ -483,18 +650,10 @@ function barChart(rows) {
   return s;
 }
 function renderTrends() {
-  const m = vaultMath(), v = Store.state.vault, wl = weighIns();
+  const m = vaultMath(), v = Store.state.vault, wl = weighIns().filter(w => !w.placeholder);
   let h = '';
 
-  h += `<section><div class="sec-head"><h2>Vault against the scale</h2></div>`;
-  if (wl.length >= 2 && m.nDays >= 7) {
-    const first = wl[0].lb, lastAvg = avg7(wl, wl.length - 1);
-    const scale = first - lastAvg, vault = m.out / m.kcalPerLb;
-    h += `<div class="slip"><div class="slip-row"><span>The vault says you've lost</span><span><span class="num">${vault.toFixed(1)}</span> lb</span></div><div class="slip-row"><span>The scale says (7-day average)</span><span><span class="num">${scale.toFixed(1)}</span> lb</span></div><div class="small soft">${Math.abs(vault - scale) < 1 ? 'They agree within a pound. The burn estimates are holding up.' : vault > scale ? 'The vault is ahead of the scale. If this holds for two weeks, Claude will propose a true-up and lower the burn estimates.' : 'The scale is ahead of the vault. Early weeks include water; if it holds, Claude will propose a true-up.'}</div></div>`;
-  } else {
-    h += `<div class="empty">This check starts after 7 counted days and a second weigh-in. It compares the fat the vault says you lost with what the scale shows, so the burn estimates stay honest.</div>`;
-  }
-  h += `</section>`;
+  h += scaleVsVaultHTML();
 
   h += `<section><div class="sec-head"><h2>Weight</h2><span class="soft small">goal ${v.goalWeight.toFixed(1)} lb</span></div>`;
   h += wl.length >= 2 ? lineChart(wl.map(w => ({ x: parseDate(w.date), y: w.lb })), { goal: v.goalWeight, label: 'Weight over time', fmt: x => x.toFixed(0) })
@@ -547,7 +706,7 @@ window.VaultApp = { Store, render };
    is controlled by Firestore security rules. Same project as
    life-todo. Data layout (written only by the sync job in the
    private data repo, read-only here):
-     users/{uid}/vault/state        -> { vault, targets, weighIns, adjustments, updatedAt }
+     users/{uid}/vault/state        -> { vault, targets, week, weighIns, adjustments, updatedAt }
      users/{uid}/vaultDays/{date}   -> one day
    If window.VAULT_DATA is set (local preview), Firebase is skipped.
 ---------------------------------------------------------------- */

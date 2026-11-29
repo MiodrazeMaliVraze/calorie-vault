@@ -8,14 +8,19 @@ Read-only calorie-vault dashboard (PWA), hosted on GitHub Pages from `main` (rep
 - `manifest.json`, `icon-*.png`: home-screen install.
 
 ## Data (written by the private `calorie-vault-data` repo's sync job; the app never writes)
-- `users/{uid}/vault/state`: `{ vault:{startDate,startWeight,goalWeight,kcalPerLb,size}, targets:{phase,note,training,rest}, weighIns:[{date,lb,note}], adjustments:[{date,kcal,reason}], updatedAt }`
-- `users/{uid}/vaultDays/{YYYY-MM-DD}`: `{ date, dayType, status, target, intake, burn:{conservative,low,high,watch}, meals:[{time,name,detail,kcal,protein,fat,carbs}], training:[{time,name,detail,kcal}], note }`
+- `users/{uid}/vault/state`: `{ vault:{startDate,startWeight,goalWeight,kcalPerLb,size}, targets:{phase,note,training,rest}, week:{goalKcal,walkKcalPerMile}, weighIns:[{date,lb,note,scale?,placeholder?}], adjustments:[{date,kcal,reason}], updatedAt }`
+- `users/{uid}/vaultDays/{YYYY-MM-DD}`: `{ date, dayType, status, target, intake, burn:{conservative,low,high,watch}, meals:[{time,name,detail,kcal,protein,fat,carbs}], training:[{time,name,detail,kcal}], next?:{name,detail}, note }`
 
 ## Vault rules
 - Withdrawal for a day = `burn.conservative − intake.kcal`. Positive lowers the vault; negative (a surplus) raises it.
 - `status`: `open` (in progress, shown but not counted), `provisional` (day over, estimate counted, awaiting final watch data), `closed` (final).
 - `adjustments[].kcal` is a scale true-up: positive takes more out of the vault, negative puts calories back.
 - Finish date shows from the first counted day, from the average of the last 14 counted days; it is labelled rough until 7 days are in.
+
+## Cards (v4, Nov 28, 2026)
+- **Today** (Vault tab, under the dial): calories and protein left against the day's target, projected withdrawal, and `next` ("Next up") when the day file has one. Titled "Today" only when the latest day is the device's date.
+- **This week** (Vault tab): Mon–Sun withdrawals against `week.goalKcal`, including the open day's estimate. The pace mark is goal × days elapsed ÷ 7. When behind and the day is open, the gap is turned into walking miles with `week.walkKcalPerMile` (hidden above 10 miles). Without `week.goalKcal` it shows totals only.
+- **Scale against the vault** (Trends tab, one-line verdict under the weigh-in on the Vault tab): for each real weigh-in, predicted weight = start weight − everything taken out before that morning. Both lines are 7-day averages over the same mornings. `placeholder: true` weigh-ins are ignored everywhere; `scale: "away"` readings are drawn hollow and flagged in the note. Gap under 1 lb reads "In step".
 
 ## Mobile constraints (owner uses an iPhone home-screen icon)
 - Zoom disabled; inputs 16px; status bar style `default`; body is `user-select: none` except inputs.
