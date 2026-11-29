@@ -18,7 +18,7 @@ Read-only calorie-vault dashboard (PWA), hosted on GitHub Pages from `main` (rep
 - Finish date shows from the first counted day, from the average of the last 14 counted days; it is labelled rough until 7 days are in.
 
 ## Cards (v4, Nov 28, 2026)
-- **Today** (Vault tab, under the dial): calories and protein left against the day's target, projected withdrawal, and `next` ("Next up") when the day file has one. Titled "Today" only when the latest day is the device's date.
+- **Today** (Vault tab, under the dial): a four-tile dashboard of what's left against the day's target (calories and protein large, fat and carbs one size down, each with a bar; owner asked on Nov 29, 2026 that all four macros stay prominent), projected withdrawal, and `next` ("Next up") when the day file has one. Titled "Today" only when the latest day is the device's date.
 - **This week** (Vault tab): Mon–Sun withdrawals against `week.goalKcal`, including the open day's estimate. The pace mark is goal × days elapsed ÷ 7. When behind and the day is open, the gap is turned into walking miles with `week.walkKcalPerMile` (hidden above 10 miles). Without `week.goalKcal` it shows totals only.
 - **Scale against the vault** (Trends tab, one-line verdict under the weigh-in on the Vault tab): for each real weigh-in, predicted weight = start weight − everything taken out before that morning. Both lines are 7-day averages over the same mornings. `placeholder: true` weigh-ins are ignored everywhere; `scale: "away"` readings are drawn hollow and flagged in the note. Gap under 1 lb reads "In step".
 
