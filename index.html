@@ -120,14 +120,6 @@ button.line:active { background: var(--sheet); }
 .weigh .r .num { font-size: 24px; }
 
 /* today: what's left */
-.left2 { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); }
-.left2 > div { padding: 12px 0 11px; min-width: 0; }
-.left2 > div + div { border-left: 1px solid var(--rule); padding-left: 14px; }
-.left2 > div:first-child { padding-right: 14px; }
-.left2 .num.big { font-size: 46px; line-height: .95; display: block; }
-.left2 .l { font-size: 13.5px; }
-.left2.mid .num.big { font-size: 32px; }
-.left2 .bar { margin-top: 8px; }
 .note-row { padding: 9px 0 8px; border-bottom: 1px solid var(--rule); font-size: 14px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .note-row .num { font-size: 20px; }
 .next { background: var(--sheet); border: 1px solid var(--rule); border-left: 3px solid var(--brass); padding: 10px 12px; margin-top: 10px; }
@@ -284,7 +276,7 @@ dialog::backdrop { background: var(--paper); }
    Vault — read-only dashboard. All numbers come from Firestore;
    this repo is public, so no personal data lives in the code.
    =============================================================== */
-const APP_VERSION = 5;   // keep equal to the N in sw.js CACHE
+const APP_VERSION = 6;   // keep equal to the N in sw.js CACHE
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -394,22 +386,13 @@ function todayHTML(d) {
   const isToday = d.date === isoDate(new Date());
   let h = `<section><div class="sec-head"><h2>${isToday ? 'Today' : esc(dayName(d.date))}</h2><span class="chip">${esc(STATUS_NOTE[d.status] || d.status || '')}</span></div>`;
   if (t.kcal) {
-    const kLeft = Math.round(t.kcal - e.kcal), pLeft = Math.round((t.protein || 0) - e.protein);
-    const kOver = kLeft < -t.kcal * 0.05;
-    h += `<div class="left2">`;
-    h += `<div><span class="num big ${kOver ? 'red' : ''}">${fmt(Math.abs(kLeft))}</span><span class="l">${kLeft >= 0 ? 'kcal left' : 'kcal over'}</span><div class="small soft">${fmt(e.kcal)} of ${fmt(t.kcal)}</div><div class="bar ${kOver ? 'over' : ''}"><i style="width:${Math.min(100, e.kcal / t.kcal * 100)}%"></i></div></div>`;
-    if (t.protein) h += `<div><span class="num big">${fmt(Math.abs(pLeft))}</span><span class="l">${pLeft > 0 ? 'g protein left' : pLeft === 0 ? 'g, protein on target' : 'g protein over'}</span><div class="small soft">${fmt(e.protein)} of ${fmt(t.protein)} g</div><div class="bar"><i style="width:${Math.min(100, e.protein / t.protein * 100)}%"></i></div></div>`;
-    h += `</div>`;
-    // Fat and carbs get the same tile as calories and protein, one size down. Neither turns red:
-    // calories and protein are the targets that matter; fat is allowed to run over.
-    const rest = [['fat', 'fat'], ['carbs', 'carbs']].filter(([k]) => t[k]);
-    if (rest.length) {
-      h += `<div class="left2 mid">`;
-      for (const [k, l] of rest) {
-        const left = Math.round(t[k] - e[k]);
-        h += `<div><span class="num big">${fmt(Math.abs(left))}</span><span class="l">${left > 0 ? `g ${l} left` : left === 0 ? `g, ${l} on target` : `g ${l} over`}</span><div class="small soft">${fmt(e[k])} of ${fmt(t[k])} g</div><div class="bar"><i style="width:${Math.min(100, e[k] / t[k] * 100)}%"></i></div></div>`;
-      }
-      h += `</div>`;
+    // Four stacked rows, one per macro, each with a progress bar (owner's choice, Nov 29, 2026).
+    // Only calories turn red when over: fat is allowed to run over and extra protein is fine.
+    for (const [k, label, unit] of [['kcal', 'Calories', ''], ['protein', 'Protein', ' g'], ['fat', 'Fat', ' g'], ['carbs', 'Carbs', ' g']]) {
+      if (!t[k]) continue;
+      const diff = Math.round(e[k] - t[k]), over = k === 'kcal' && diff > t[k] * 0.05;
+      const left = diff === 0 ? 'on target' : diff < 0 ? `${fmt(-diff)}${unit} left` : `${fmt(diff)}${unit} over`;
+      h += `<div class="bar-row"><div class="bar-top"><span>${label} <span class="soft small">${left}</span></span><span><span class="num">${fmt(e[k])}</span> <span class="soft small">of ${fmt(t[k])}${unit}</span></span></div><div class="bar ${over ? 'over' : ''}"><i style="width:${Math.min(100, e[k] / t[k] * 100)}%"></i></div></div>`;
     }
   }
   if (hasBurn(d)) h += `<div class="note-row"><span>${d.status === 'open' ? (w < 0 ? 'On track to put back' : 'On track to take out') : (w < 0 ? 'Put back in the vault' : 'Out of the vault')}</span><span><span class="num ${w < 0 ? 'red' : 'brass'}">${fmt(Math.abs(w))}</span> <span class="small soft">kcal</span></span></div>`;
