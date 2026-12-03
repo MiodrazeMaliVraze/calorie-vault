@@ -276,7 +276,7 @@ dialog::backdrop { background: var(--paper); }
    Vault — read-only dashboard. All numbers come from Firestore;
    this repo is public, so no personal data lives in the code.
    =============================================================== */
-const APP_VERSION = 6;   // keep equal to the N in sw.js CACHE
+const APP_VERSION = 7;   // keep equal to the N in sw.js CACHE
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -319,13 +319,16 @@ function vaultMath() {
   const dayRows = ledger.filter(r => !r.isAdj);
   const recent = dayRows.slice(-14);
   const avg = recent.length ? recent.reduce((a, r) => a + r.out, 0) / recent.length : 0;
+  /* Finish date: at the owner's planned daily withdrawal when the state sets one, else at the 14-day average. */
+  const plan = Number(v.projectionKcalPerDay) > 0 ? Number(v.projectionKcalPerDay) : 0;
+  const pace = plan || avg;
   let emptyBy = null;
-  if (recent.length >= 1 && avg > 0 && bal > 0) {
+  if (recent.length >= 1 && pace > 0 && bal > 0) {
     const d = parseDate(dayRows[dayRows.length - 1].date);
-    d.setDate(d.getDate() + Math.ceil(bal / avg));
+    d.setDate(d.getDate() + Math.ceil(bal / pace));
     emptyBy = d;
   }
-  return { size, bal, out, ledger, avg, emptyBy, nDays: dayRows.length, kcalPerLb: v.kcalPerLb || 3500 };
+  return { size, bal, out, ledger, avg, pace, planned: plan > 0, emptyBy, nDays: dayRows.length, kcalPerLb: v.kcalPerLb || 3500 };
 }
 
 /* ---------- pieces shared by the Vault tab and the day sheet ---------- */
@@ -530,7 +533,7 @@ function renderVault() {
   if (m.emptyBy) {
     const n = Math.min(m.nDays, 14);
     $('emptyBy').textContent = m.emptyBy.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    $('emptyByL').textContent = n < 7 ? `empty by. Rough: ${n} day${n === 1 ? '' : 's'} of data` : `empty by, at ${fmt(m.avg)} a day`;
+    $('emptyByL').textContent = m.planned ? `empty by, at ${fmt(m.pace)} a day` : n < 7 ? `empty by. Rough: ${n} day${n === 1 ? '' : 's'} of data` : `empty by, at ${fmt(m.avg)} a day`;
   } else {
     $('emptyBy').textContent = '–';
     $('emptyByL').textContent = m.nDays ? 'no finish date while the vault is filling' : 'finish date after day one';

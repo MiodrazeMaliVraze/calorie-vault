@@ -8,14 +8,14 @@ Read-only calorie-vault dashboard (PWA), hosted on GitHub Pages from `main` (rep
 - `manifest.json`, `icon-*.png`: home-screen install.
 
 ## Data (written by the private `calorie-vault-data` repo's sync job; the app never writes)
-- `users/{uid}/vault/state`: `{ vault:{startDate,startWeight,goalWeight,kcalPerLb,size}, targets:{phase,note,training,rest}, week:{goalKcal,walkKcalPerMile}, weighIns:[{date,lb,note,scale?,placeholder?}], adjustments:[{date,kcal,reason}], updatedAt }`
+- `users/{uid}/vault/state`: `{ vault:{startDate,startWeight,goalWeight,kcalPerLb,size,projectionKcalPerDay?}, targets:{phase,note,training,rest}, week:{goalKcal,walkKcalPerMile}, weighIns:[{date,lb,note,scale?,placeholder?}], adjustments:[{date,kcal,reason}], updatedAt }`
 - `users/{uid}/vaultDays/{YYYY-MM-DD}`: `{ date, dayType, status, target, intake, burn:{conservative,low,high,watch}, meals:[{time,name,detail,kcal,protein,fat,carbs}], training:[{time,name,detail,kcal}], next?:{name,detail}, note }`
 
 ## Vault rules
 - Withdrawal for a day = `burn.conservative − intake.kcal`. Positive lowers the vault; negative (a surplus) raises it.
 - `status`: `open` (in progress, shown but not counted), `provisional` (day over, estimate counted, awaiting final watch data), `closed` (final).
 - `adjustments[].kcal` is a scale true-up: positive takes more out of the vault, negative puts calories back.
-- Finish date shows from the first counted day, from the average of the last 14 counted days; it is labelled rough until 7 days are in.
+- Finish date shows from the first counted day. When `vault.projectionKcalPerDay` is set in the state (owner's choice, Dec 3, 2026: 1,000 a day), it is the last counted day plus balance ÷ that figure, labelled "at 1,000 a day". Without it, it uses the average of the last 14 counted days and is labelled rough until 7 days are in. The Trends tab still shows the real average.
 
 ## Cards (v4, Nov 28, 2026)
 - **Today** (Vault tab, under the dial): four stacked rows (calories, protein, fat, carbs), each with eaten-of-target, what's left and a progress bar (owner's choice, Nov 29, 2026: no big tiles, no tiny one-line macros; only calories turn red when over), projected withdrawal, and `next` ("Next up") when the day file has one. Titled "Today" only when the latest day is the device's date.
